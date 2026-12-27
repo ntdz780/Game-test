@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#07111f" />
+<title>Neon Dash — Endless Runner</title>
+<style>
+  :root { color-scheme: dark; --cyan:#5ee7ff; --lime:#c7ff6b; --panel:rgba(8,17,32,.72); }
+  * { box-sizing:border-box; }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#06101d; font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; touch-action:none; }
+  body { display:grid; place-items:center; }
+  #game-wrap { position:relative; width:100vw; height:100dvh; max-width:1100px; overflow:hidden; background:#081726; }
+  canvas { display:block; width:100%; height:100%; }
+  .hud { position:absolute; inset:0; pointer-events:none; padding: max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; justify-content:space-between; }
+  .topbar { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .brand { color:white; font-weight:950; letter-spacing:.12em; font-size:clamp(12px,2.2vw,16px); text-shadow:0 2px 12px #00d9ff70; }
+  .brand span { color:var(--cyan); }
+  .stats { display:flex; gap:8px; }
+  .stat { min-width:76px; padding:8px 12px; border:1px solid #8beeff33; background:var(--panel); border-radius:14px; text-align:center; backdrop-filter:blur(10px); box-shadow:0 8px 24px #0003; }
+  .stat small { display:block; color:#9db4c9; font-size:9px; font-weight:800; letter-spacing:.13em; }
+  .stat strong { display:block; color:#fff; font-size:clamp(16px,3vw,22px); font-variant-numeric:tabular-nums; }
+  .coin strong { color:var(--lime); }
+  .bottom { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
+  .hint { color:#c0d3e3; font-size:11px; line-height:1.45; text-shadow:0 1px 5px #000; opacity:.9; }
+  .controls { display:flex; gap:9px; pointer-events:auto; }
+  .ctrl { width:54px; height:54px; border-radius:17px; border:1px solid #b0f5ff55; background:rgba(7,23,39,.62); color:white; font-size:21px; font-weight:900; box-shadow:0 6px 20px #0004; backdrop-filter:blur(8px); user-select:none; -webkit-user-select:none; }
+  .ctrl:active { transform:scale(.94); background:#26bde055; }
+  .overlay { position:absolute; inset:0; display:grid; place-items:center; padding:22px; background:linear-gradient(180deg,#06101d35,#06101d9c); }
+  .panel { width:min(440px,100%); padding:28px 25px 24px; border-radius:28px; text-align:center; color:white; background:linear-gradient(145deg,rgba(14,36,57,.94),rgba(6,17,31,.94)); border:1px solid #8deeff44; box-shadow:0 24px 90px #0008, inset 0 1px #ffffff18; backdrop-filter:blur(18px); }
+  .logo { font-size:clamp(34px,9vw,54px); line-height:1; font-weight:1000; letter-spacing:-.07em; margin:4px 0 8px; text-shadow:0 0 28px #39dfff65; }
+  .logo span { color:var(--cyan); }
+  .sub { color:#b7cddd; font-size:14px; line-height:1.55; margin:0 auto 20px; max-width:330px; }
+  .play { border:0; border-radius:15px; padding:14px 28px; min-width:190px; color:#061421; font-weight:950; font-size:15px; letter-spacing:.08em; background:linear-gradient(100deg,var(--cyan),var(--lime)); box-shadow:0 8px 28px #53e8ff38; cursor:pointer; }
+  .play:active { transform:translateY(1px) scale(.98); }
+  .keys { margin-top:17px; color:#87a4ba; font-size:11px; line-height:1.7; }
+  .hidden { display:none !important; }
+  .pause { pointer-events:auto; border:1px solid #8deeff44; color:white; border-radius:12px; padding:8px 11px; font-weight:800; background:var(--panel); backdrop-filter:blur(8px); }
+  @media (min-width:760px) { .controls { opacity:.6; } .ctrl { width:48px;height:48px; } .hint { font-size:12px; } }
+  @media (max-height:500px) { .stat{padding:5px 9px}.panel{padding:18px}.logo{font-size:34px}.sub{margin-bottom:12px}.ctrl{width:44px;height:44px} }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game" aria-label="Neon Dash endless runner game"></canvas>
+  <div class="hud">
+    <div class="topbar">
+      <div>
+        <div class="brand">NTDX <span>ARCADE</span></div>
+        <button id="pauseBtn" class="pause hidden">Ⅱ Tạm dừng</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>ĐIỂM</small><strong id="score">0</strong></div>
+        <div class="stat coin"><small>ĐỒNG XU</small><strong id="coins">0</strong></div>
+      </div>
+    </div>
+    <div class="bottom">
+      <div class="hint">← → Đổi làn &nbsp; • &nbsp; ↑ Nhảy<br>↓ Trượt &nbsp; • &nbsp; Vuốt trên màn hình</div>
+      <div class="controls">
+        <button class="ctrl" data-action="left" aria-label="Sang trái">◀</button>
+        <button class="ctrl" data-action="jump" aria-label="Nhảy">▲</button>
+        <button class="ctrl" data-action="slide" aria-label="Trượt">▼</button>
+        <button class="ctrl" data-action="right" aria-label="Sang phải">▶</button>
+      </div>
+    </div>
+  </div>
+  <div id="startOverlay" class="overlay">
+    <div class="panel">
+      <div class="logo">NEON <span>DASH</span></div>
+      <p class="sub">Lao qua đường ray neon, né chướng ngại vật và gom càng nhiều xu càng tốt. Đừng để chuyến chạy kết thúc nhé!</p>
+      <button id="startBtn" class="play">BẮT ĐẦU CHẠY</button>
+      <div class="keys">A / D hoặc ← / →: đổi làn<br>W / ↑ / Space: nhảy &nbsp; • &nbsp; S / ↓: trượt</div>
+    </div>
+  </div>
+  <div id="endOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="logo">GAME <span>OVER</span></div>
+      <p class="sub" id="resultText">Bạn đã có một chuyến chạy tuyệt vời!</p>
+      <button id="restartBtn" class="play">CHẠY LẠI</button>
+      <div class="keys">Mẹo: đổi làn sớm để tránh tàu và chướng ngại vật.</div>
+    </div>
+  </div>
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="logo">TẠM <span>DỪNG</span></div>
+      <p class="sub">Nghỉ một nhịp rồi tiếp tục chinh phục đường ray nhé.</p>
+      <button id="resumeBtn" class="play">TIẾP TỤC</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const coinsEl = document.getElementById('coins');
+  const startOverlay = document.getElementById('startOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resultText = document.getElementById('resultText');
+  const W = () => canvas.width, H = () => canvas.height;
+  let dpr = 1, state = 'ready', lastTime = 0, elapsed = 0;
+  let score = 0, coins = 0, speed = 0.34, spawnTimer = 0, coinTimer = 0;
+  let objects = [], particles = [], lane = 1, jump = 0, jumpV = 0, slide = 0, invuln = 0;
+  const player = { x: 0 };
+  const rand = (a,b) => a + Math.random() * (b-a);
+  const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    // All drawing coordinates use CSS pixels.
+  }
+  window.addEventListener('resize', resize, {passive:true});
+  resize();
+
+  function horizon() { return H()/dpr * 0.26; }
+  function groundY() { return H()/dpr * 0.91; }
+  function roadWidth(y) {
+    const t = clamp((y-horizon())/(groundY()-horizon()),0,1);
+    return 55 + t * (Math.min(W()/dpr*0.48, 430)-55);
+  }
+  function laneX(l, y) {
+    const cx = W()/dpr/2, rw = roadWidth(y);
+    return cx + (l-1) * rw/3;
+  }
+  function project(z) {
+    const y = horizon() + (z*z) * (groundY()-horizon());
+    const scale = 0.18 + z*0.95;
+    return {y, scale};
+  }
+
+  function roundedRect(x,y,w,h,r,fill,stroke) {
+    ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+    if (fill) { ctx.fillStyle=fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=1; ctx.stroke(); }
+  }
+  function drawBackground() {
+    const w=W()/dpr, h=H()/dpr, hy=horizon(), gy=groundY();
+    const sky=ctx.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,'#071526'); sky.addColorStop(.55,'#12354b'); sky.addColorStop(1,'#091827');
+    ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+    // distant skyline
+    ctx.fillStyle='#0a2234';
+    for(let i=0;i<16;i++) {
+      const bw=w/13, x=i*bw-(elapsed*speed*12%bw);
+      const bh=18+(i*37%63);
+      ctx.fillRect(x,hy-bh,bw*.72,bh);
+      ctx.fillStyle='#1b5266';
+      for(let k=0;k<3;k++) ctx.fillRect(x+7+k*8,hy-bh+8,3,4);
+      ctx.fillStyle='#0a2234';
+    }
+    // glow in the distance
+    const glow=ctx.createRadialGradient(w/2,hy,0,w/2,hy,Math.min(w*.55,300));
+    glow.addColorStop(0,'#22c8e522'); glow.addColorStop(1,'#22c8e500');
+    ctx.fillStyle=glow; ctx.fillRect(0,0,w,gy);
+    // road trapezoid
+    const topW=55, botW=Math.min(w*.48,430);
+    ctx.beginPath(); ctx.moveTo(w/2-topW/2,hy); ctx.lineTo(w/2+topW/2,hy); ctx.lineTo(w/2+botW/2,gy+20); ctx.lineTo(w/2-botW/2,gy+20); ctx.closePath();
+    const road=ctx.createLinearGradient(0,hy,0,gy); road.addColorStop(0,'#182b3d'); road.addColorStop(1,'#263447'); ctx.fillStyle=road; ctx.fill();
+    // road edges
+    ctx.strokeStyle='#58eaff'; ctx.globalAlpha=.7; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(w/2-topW/2,hy); ctx.lineTo(w/2-botW/2,gy); ctx.moveTo(w/2+topW/2,hy); ctx.lineTo(w/2+botW/2,gy); ctx.stroke(); ctx.globalAlpha=1;
+    // lane dividers, moving dashed lines
+    const offset=(elapsed*speed*1.9)%1;
+    for(let divider=0;divider<2;divider++) {
+      for(let i=0;i<13;i++) {
+        const z=(i/13+offset/13)%1, p=project(z), rw=roadWidth(p.y);
+        const x=w/2+(divider-.5)*rw/3;
+        ctx.strokeStyle='#a7c7d4'; ctx.globalAlpha=.12+z*.28; ctx.lineWidth=1+z*2;
+        ctx.beginPath(); ctx.moveTo(x,p.y); ctx.lineTo(x,p.y+5+z*24); ctx.stroke();
+      }
+    }
+    // sleepers
+    for(let i=0;i<12;i++) {
+      const z=(i/12+offset/12)%1, p=project(z), rw=roadWidth(p.y);
+      ctx.strokeStyle='#07121d'; ctx.globalAlpha=.22+z*.25; ctx.lineWidth=1+z*7;
+      ctx.beginPath(); ctx.moveTo(w/2-rw*.48,p.y); ctx.lineTo(w/2+rw*.48,p.y); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    // neon side lights
+    for(let side of [-1,1]) {
+      for(let i=0;i<8;i++) {
+        const z=(i/8+offset/8)%1, p=project(z), rw=roadWidth(p.y);
+        const x=w/2+side*(rw*.58+8*z);
+        ctx.fillStyle=i%2?'#c3ff70':'#52e7ff'; ctx.globalAlpha=.16+z*.65;
+        ctx.beginPath(); ctx.arc(x,p.y,1+z*3,0,Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha=1;
+    // vignette
+    const vg=ctx.createRadialGradient(w/2,h*.5,h*.1,w/2,h*.5,h*.8);
+    vg.addColorStop(.55,'#00000000'); vg.addColorStop(1,'#02081280'); ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
+  }
+
+  function drawCoin(o) {
+    const p=project(o.z), x=laneX(o.lane,p.y), r=9*p.scale;
+    ctx.save(); ctx.translate(x,p.y-18*p.scale); ctx.scale(.72+Math.abs(Math.sin(elapsed*8+o.phase))*.28,1);
+    ctx.shadowColor='#caff5d'; ctx.shadowBlur=16*p.scale;
+    ctx.fillStyle='#caff5d'; ctx.beginPath(); ctx.ellipse(0,0,r,r*1.18,0,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0; ctx.strokeStyle='#fff5a4'; ctx.lineWidth=2*p.scale; ctx.stroke();
+    ctx.fillStyle='#799d25'; ctx.font=`bold ${r*1.35}px Arial`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('$',0,1);
+    ctx.restore();
+  }
+  function drawObstacle(o) {
+    const p=project(o.z), x=laneX(o.lane,p.y), s=p.scale;
+    ctx.save(); ctx.translate(x,p.y);
+    if(o.type==='barrier') {
+      const ww=34*s, hh=25*s;
+      ctx.shadowColor='#ff7a5c';ctx.shadowBlur=12*s;
+      roundedRect(-ww/2,-hh,ww,hh,4*s,'#ff684f','#ffd1a5');
+      ctx.shadowBlur=0; ctx.fillStyle='#ffe7be';
+      for(let i=-1;i<=1;i++) { ctx.save();ctx.translate(i*10*s,-hh/2);ctx.rotate(-.5);ctx.fillRect(-2*s,-hh/2,4*s,hh);ctx.restore(); }
+    } else if(o.type==='overhead') {
+      const ww=52*s, hh=13*s;
+      ctx.shadowColor='#ffcc5c';ctx.shadowBlur=12*s;
+      roundedRect(-ww/2,-54*s,ww,hh,5*s,'#ffbd4a','#fff0ac');
+      ctx.shadowBlur=0; ctx.fillStyle='#7b471c';
+      ctx.fillRect(-ww/2+5*s,-52*s,ww-10*s,3*s);
+    } else {
+      const ww=64*s, hh=75*s;
+      ctx.shadowColor='#42dfff';ctx.shadowBlur=18*s;
+      roundedRect(-ww/2,-hh,ww,hh,8*s,'#14718c','#8af4ff');
+      ctx.shadowBlur=0;
+      const win=ctx.createLinearGradient(0,-hh,0,-hh*.45);win.addColorStop(0,'#b9f6ff');win.addColorStop(1,'#16495e');
+      roundedRect(-ww*.36,-hh*.82,ww*.72,hh*.38,4*s,win);
+      ctx.fillStyle='#082b40';ctx.fillRect(-ww*.4,-hh*.22,ww*.8,hh*.11);
+      ctx.fillStyle='#66eaff';ctx.fillRect(-ww*.42,-hh*.13,ww*.84,2*s);
+    }
+    ctx.restore();
+  }
+  function drawPlayer() {
+    const w=W()/dpr,h=H()/dpr, gy=groundY();
+    const baseX=laneX(lane,gy), y=gy-11-jump*55;
+    const sliding=slide>0;
+    const bob=state==='running'&&!sliding&&jump<=0?Math.sin(elapsed*15)*3:0;
+    const s=Math.min(w/390,1.25);
+    ctx.save(); ctx.translate(baseX,y+bob);
+    // shadow
+    ctx.globalAlpha=.28*(1-jump*.4); ctx.fillStyle='#000'; ctx.beginPath();ctx.ellipse(0,5,17*s*(1+jump*.2),5*s,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    if(sliding) {
+      ctx.rotate(-.06);
+      roundedRect(-19*s,-16*s,38*s,15*s,8*s,'#f45b86','#ffd3e0');
+      ctx.fillStyle='#f8b36b';ctx.beginPath();ctx.arc(14*s,-18*s,8*s,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#152b4b';ctx.fillRect(-12*s,-3*s,15*s,5*s);
+    } else {
+      // legs
+      ctx.strokeStyle='#132842';ctx.lineWidth=6*s;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-5*s,-14*s);ctx.lineTo(-9*s,0);ctx.moveTo(5*s,-14*s);ctx.lineTo(10*s,0);ctx.stroke();
+      ctx.strokeStyle='#68e9ff';ctx.lineWidth=5*s;ctx.beginPath();ctx.moveTo(-9*s,0);ctx.lineTo(-14*s,1);ctx.moveTo(10*s,0);ctx.lineTo(15*s,1);ctx.stroke();
+      // body
+      ctx.shadowColor='#51e9ff';ctx.shadowBlur=13*s;
+      roundedRect(-12*s,-43*s,24*s,31*s,8*s,'#1bd1dc','#b2fbff');ctx.shadowBlur=0;
+      // jacket stripe
+      ctx.fillStyle='#c9ff67';ctx.fillRect(-2*s,-40*s,4*s,24*s);
+      // head + hair
+      ctx.fillStyle='#f3b77d';ctx.beginPath();ctx.arc(0,-52*s,9*s,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#172337';ctx.beginPath();ctx.arc(-1*s,-57*s,9*s,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-9*s,-57*s,18*s,4*s);
+      // arms
+      ctx.strokeStyle='#f3b77d';ctx.lineWidth=5*s;ctx.beginPath();ctx.moveTo(-10*s,-37*s);ctx.lineTo(-17*s,-27*s);ctx.moveTo(10*s,-37*s);ctx.lineTo(16*s,-30*s);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function draw() {
+    const w=W()/dpr,h=H()/dpr; ctx.clearRect(0,0,w,h);
+    drawBackground();
+    const sorted=[...objects].sort((a,b)=>b.z-a.z);
+    for(const o of sorted) { if(o.kind==='coin') drawCoin(o); else drawObstacle(o); }
+    drawPlayer();
+    for(const p of particles) {
+      ctx.globalAlpha=clamp(p.life,0,1);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+  function burst(x,y,color,n=10) {
+    for(let i=0;i<n;i++) particles.push({x,y,vx:rand(-100,100),vy:rand(-130,30),life:1,r:rand(1.5,4),color});
+  }
+  function spawnObstacle() {
+    const l=Math.floor(Math.random()*3);
+    const types=['barrier','overhead','train'];
+    const type=types[Math.floor(Math.random()*types.length)];
+    objects.push({kind:'obstacle',type,lane:l,z:0,passed:false});
+  }
+  function spawnCoins() {
+    const l=Math.floor(Math.random()*3), count=5;
+    for(let i=0;i<count;i++) objects.push({kind:'coin',lane:l,z:-i*.105,phase:Math.random()*8});
+  }
+  function reset() {
+    score=0;coins=0;speed=.34;spawnTimer=.6;coinTimer=1.8;elapsed=0;objects=[];particles=[];lane=1;jump=0;jumpV=0;slide=0;invuln=0;
+    scoreEl.textContent='0';coinsEl.textContent='0';
+  }
+  function start() { reset();state='running';startOverlay.classList.add('hidden');endOverlay.classList.add('hidden');pauseOverlay.classList.add('hidden');pauseBtn.classList.remove('hidden');lastTime=performance.now();requestAnimationFrame(loop); }
+  function gameOver() {
+    state='over';pauseBtn.classList.add('hidden');
+    resultText.textContent=`Điểm: ${Math.floor(score)} • Xu: ${coins}. ${score>1500?'Quá cháy! Kỷ lục mới đang chờ bạn.':'Thử lại và tiến xa hơn nhé!'}`;
+    endOverlay.classList.remove('hidden');
+  }
+  function setLane(dir) { if(state!=='running') return; lane=clamp(lane+dir,0,2); }
+  function doJump() { if(state==='running'&&jump<=0.01&&slide<=0){jumpV=5.9;} }
+  function doSlide() { if(state==='running'&&jump<.2){slide=.72;} }
+  function action(name) { if(name==='left')setLane(-1);if(name==='right')setLane(1);if(name==='jump')doJump();if(name==='slide')doSlide(); }
+
+  function update(dt) {
+    elapsed+=dt; speed=Math.min(.34+elapsed*.0042,.78); score+=dt*(13+speed*15);
+    scoreEl.textContent=Math.floor(score); coinsEl.textContent=coins;
+    spawnTimer-=dt; if(spawnTimer<=0){spawnObstacle();spawnTimer=rand(.82,1.25)/(.8+speed*.5);}
+    coinTimer-=dt; if(coinTimer<=0){spawnCoins();coinTimer=rand(2.0,3.1);}
+    if(jump>0||jumpV>0){jump+=jumpV*dt;jumpV-=15*dt;if(jump<0){jump=0;jumpV=0;}}
+    if(slide>0)slide=Math.max(0,slide-dt);
+    if(invuln>0)invuln-=dt;
+    for(const o of objects) {
+      o.z+=dt*speed;
+      if(o.kind==='coin'&&o.z>.84&&o.z<1.06&&o.lane===lane) {
+        o.kind='taken';coins++;score+=45;const px=laneX(o.lane,groundY());burst(px,groundY()-40,'#caff5d',7);
+      }
+      if(o.kind==='obstacle'&&!o.passed&&o.z>.88&&o.z<1.08&&o.lane===lane) {
+        let safe=false;
+        if(o.type==='barrier') safe=jump>.48;
+        else if(o.type==='overhead') safe=slide>0;
+        else safe=false;
+        o.passed=true;
+        if(!safe&&invuln<=0){gameOver();return;}
+      }
+      if(o.z>1.18&&!o.passed&&o.kind==='obstacle') o.passed=true;
+    }
+    objects=objects.filter(o=>o.z<1.22&&o.kind!=='taken');
+    for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;p.life-=dt*1.8;}
+    particles=particles.filter(p=>p.life>0);
+  }
+  function loop(now) {
+    if(state!=='running') return;
+    const dt=Math.min((now-lastTime)/1000,.034);lastTime=now;
+    update(dt);draw();
+    if(state==='running')requestAnimationFrame(loop);
+  }
+  function togglePause() {
+    if(state==='running'){state='paused';pauseOverlay.classList.remove('hidden');pauseBtn.textContent='▶ Tiếp tục';}
+    else if(state==='paused'){state='running';pauseOverlay.classList.add('hidden');pauseBtn.textContent='Ⅱ Tạm dừng';lastTime=performance.now();requestAnimationFrame(loop);}
+  }
+
+  document.getElementById('startBtn').addEventListener('click',start);
+  document.getElementById('restartBtn').addEventListener('click',start);
+  document.getElementById('resumeBtn').addEventListener('click',togglePause);
+  pauseBtn.addEventListener('click',togglePause);
+  document.querySelectorAll('[data-action]').forEach(btn=>{
+    const fn=()=>action(btn.dataset.action);
+    btn.addEventListener('pointerdown',e=>{e.preventDefault();fn();});
+  });
+  window.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase();
+    if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k))e.preventDefault();
+    if(k==='arrowleft'||k==='a')action('left');
+    if(k==='arrowright'||k==='d')action('right');
+    if(k==='arrowup'||k==='w'||k===' ')action('jump');
+    if(k==='arrowdown'||k==='s')action('slide');
+    if(k==='escape'||k==='p'){if(state==='running'||state==='paused')togglePause();}
+    if(k==='enter'&&(state==='ready'||state==='over'))start();
+  },{passive:false});
+  let touchX=0,touchY=0,touchAt=0;
+  canvas.addEventListener('pointerdown',e=>{touchX=e.clientX;touchY=e.clientY;touchAt=performance.now();});
+  canvas.addEventListener('pointerup',e=>{
+    if(state!=='running')return;
+    const dx=e.clientX-touchX,dy=e.clientY-touchY;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+    if(Math.abs(dx)>Math.abs(dy))action(dx<0?'left':'right');
+    else action(dy<0?'jump':'slide');
+  });
+  // Draw a quiet preview behind the start panel.
+  reset(); draw();
+})();
+</script>
+</body>
+</html>
